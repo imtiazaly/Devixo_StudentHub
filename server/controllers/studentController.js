@@ -1,0 +1,147 @@
+import Student from "../models/Student.js";
+import ApiError from "../utils/ApiError.js";
+import asyncHandler from "../utils/asyncHandler.js";
+
+const ALLOWED_FIELDS = [
+  "name",
+  "email",
+  "rollNumber",
+  "phone",
+  "course",
+  "status",
+];
+
+const pickStudentFields = (body) => {
+  const data = {};
+  for (const field of ALLOWED_FIELDS) {
+    if (body[field] !== undefined) {
+      data[field] = body[field];
+    }
+  }
+  return data;
+};
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export const createStudent = asyncHandler(async (req, res) => {
+  const student = await Student.create({
+    ...pickStudentFields(req.body),
+    createdBy: req.user._id,
+  });
+
+  res.status(201).json({
+    success: true,
+    message: "Student created successfully",
+    data: { student },
+  });
+});
+
+export const getStudents = asyncHandler(async (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
+  const skip = (page - 1) * limit;
+
+  const filter = {};
+  const search = req.query.search?.trim();
+  if (search) {
+    const regex = new RegExp(escapeRegex(search), "i");
+    filter.$or = [
+      { name: regex },
+      { email: regex },
+      { rollNumber: regex },
+      { course: regex },
+    ];
+  }
+
+  if (
+    req.query.status &&
+    ["active", "inactive", "graduated"].includes(req.query.status)
+  ) {
+    filter.status = req.query.status;
+  }
+
+  const [students, total] = await Promise.all([
+    Student.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+    Student.countDocuments(filter),
+  ]);
+
+  res.json({
+    success: true,
+    data: {
+      students,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+export const getStudentById = asyncHandler(async (req, res) => {
+  const student = await Student.findById(req.params.id).populate(
+    "createdBy",
+    "name email",
+  );
+
+  if (!student) {
+    throw new ApiError(404, "Student not found");
+  }
+
+  res.json({
+    success: true,
+    data: { student },
+  });
+});
+
+export const updateStudent = asyncHandler(async (req, res) => {
+  const updates = pickStudentFields(req.body);
+
+  const student = await Student.findByIdAndUpdate(req.params.id, updates, {
+    new: true,
+    runValidators: true,
+  });
+
+  if (!student) {
+    throw new ApiError(404, "Student not found");
+  }
+
+  res.json({
+    success: true,
+    message: "Student updated successfully",
+    data: { student },
+  });
+});
+
+export const deleteStudent = asyncHandler(async (req, res) => {
+  const student = await Student.findByIdAndDelete(req.params.id);
+
+  if (!student) {
+    throw new ApiError(404, "Student not found");
+  }
+
+  res.json({
+    success: true,
+    message: "Student deleted successfully",
+  });
+});
+
+export const getStudentStats = asyncHandler(async (req, res) => {
+  const [total, active, inactive, graduated, recentRegistrations] =
+    await Promise.all([
+      Student.countDocuments(),
+      Student.countDocuments({ status: "active" }),
+      Student.countDocuments({ status: "inactive" }),
+      Student.countDocuments({ status: "graduated" }),
+      Student.find().sort({ createdAt: -1 }).limit(5),
+    ]);
+
+  res.json({
+    success: true,
+    data: {
+      stats: { total, active, inactive, graduated },
+      recentRegistrations,
+    },
+  });
+});
