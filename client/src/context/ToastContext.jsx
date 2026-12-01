@@ -29,14 +29,22 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="toast-container" aria-live="polite">
+      <div
+        className="fixed bottom-5 right-5 z-50 flex flex-col gap-2"
+        aria-live="polite"
+      >
         {toasts.map((toast) => (
-          <div key={toast.id} className={`toast toast-${toast.type}`}>
+          <div
+            key={toast.id}
+            className={`flex min-w-64 max-w-sm items-center justify-between gap-4 rounded-lg px-4 py-3 text-sm font-medium text-white shadow-lg ${
+              toast.type === "error" ? "bg-red-600" : "bg-emerald-600"
+            }`}
+          >
             <span>{toast.message}</span>
             <button
               type="button"
-              className="toast-close"
               onClick={() => removeToast(toast.id)}
+              className="text-lg leading-none opacity-80 hover:opacity-100"
               aria-label="Close notification"
             >
               ×

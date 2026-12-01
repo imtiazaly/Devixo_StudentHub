@@ -53,71 +53,100 @@ export default function Register() {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <div className="auth-header">
-          <h1>Create Account</h1>
-          <p>Join StudentHub</p>
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="mb-6 text-center">
+          <h1 className="text-2xl font-bold text-slate-900">Create Account</h1>
+          <p className="mt-1 text-sm text-slate-500">Join StudentHub</p>
         </div>
 
-        {apiError && <div className="alert-error">{apiError}</div>}
+        {apiError && (
+          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+            {apiError}
+          </div>
+        )}
 
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="form-group">
-            <label htmlFor="name">Full Name</label>
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <div>
+            <label
+              htmlFor="name"
+              className="mb-1 block text-sm font-medium text-slate-700"
+            >
+              Full Name
+            </label>
             <input
               id="name"
               name="name"
               type="text"
-              className="form-control"
               placeholder="Ali Raza"
               value={form.name}
               onChange={handleChange}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
-            {errors.name && <p className="field-error">{errors.name}</p>}
+            {errors.name && (
+              <p className="mt-1 text-xs text-red-600">{errors.name}</p>
+            )}
           </div>
 
-          <div className="form-group">
-            <label htmlFor="email">Email</label>
+          <div>
+            <label
+              htmlFor="email"
+              className="mb-1 block text-sm font-medium text-slate-700"
+            >
+              Email
+            </label>
             <input
               id="email"
               name="email"
               type="email"
-              className="form-control"
               placeholder="you@example.com"
               value={form.email}
               onChange={handleChange}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
-            {errors.email && <p className="field-error">{errors.email}</p>}
+            {errors.email && (
+              <p className="mt-1 text-xs text-red-600">{errors.email}</p>
+            )}
           </div>
 
-          <div className="form-group">
-            <label htmlFor="password">Password</label>
+          <div>
+            <label
+              htmlFor="password"
+              className="mb-1 block text-sm font-medium text-slate-700"
+            >
+              Password
+            </label>
             <input
               id="password"
               name="password"
               type="password"
-              className="form-control"
               placeholder="Minimum 6 characters"
               value={form.password}
               onChange={handleChange}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
             {errors.password && (
-              <p className="field-error">{errors.password}</p>
+              <p className="mt-1 text-xs text-red-600">{errors.password}</p>
             )}
           </div>
 
           <button
             type="submit"
-            className="btn btn-primary btn-full"
             disabled={submitting}
+            className="flex w-full items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? <Spinner size="sm" /> : "Create Account"}
           </button>
         </form>
 
-        <p className="auth-footer">
-          Already have an account? <Link to="/login">Sign In</Link>
+        <p className="mt-5 text-center text-sm text-slate-500">
+          Already have an account?{" "}
+          <Link
+            to="/login"
+            className="font-medium text-blue-600 hover:underline"
+          >
+            Sign In
+          </Link>
         </p>
       </div>
     </div>

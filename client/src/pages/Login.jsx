@@ -45,57 +45,79 @@ export default function Login() {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <div className="auth-header">
-          <h1>StudentHub</h1>
-          <p>Sign in to your account</p>
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="mb-6 text-center">
+          <h1 className="text-2xl font-bold text-slate-900">StudentHub</h1>
+          <p className="mt-1 text-sm text-slate-500">Sign in to your account</p>
         </div>
 
-        {apiError && <div className="alert-error">{apiError}</div>}
+        {apiError && (
+          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+            {apiError}
+          </div>
+        )}
 
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="form-group">
-            <label htmlFor="email">Email</label>
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <div>
+            <label
+              htmlFor="email"
+              className="mb-1 block text-sm font-medium text-slate-700"
+            >
+              Email
+            </label>
             <input
               id="email"
               name="email"
               type="email"
-              className="form-control"
               placeholder="you@example.com"
               value={form.email}
               onChange={handleChange}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
-            {errors.email && <p className="field-error">{errors.email}</p>}
+            {errors.email && (
+              <p className="mt-1 text-xs text-red-600">{errors.email}</p>
+            )}
           </div>
 
-          <div className="form-group">
-            <label htmlFor="password">Password</label>
+          <div>
+            <label
+              htmlFor="password"
+              className="mb-1 block text-sm font-medium text-slate-700"
+            >
+              Password
+            </label>
             <input
               id="password"
               name="password"
               type="password"
-              className="form-control"
               placeholder="••••••••"
               value={form.password}
               onChange={handleChange}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
             {errors.password && (
-              <p className="field-error">{errors.password}</p>
+              <p className="mt-1 text-xs text-red-600">{errors.password}</p>
             )}
           </div>
 
           <button
             type="submit"
-            className="btn btn-primary btn-full"
             disabled={submitting}
+            className="flex w-full items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? <Spinner size="sm" /> : "Sign In"}
           </button>
         </form>
 
-        <p className="auth-footer">
-          Don&apos;t have an account? <Link to="/register">Register</Link>
+        <p className="mt-5 text-center text-sm text-slate-500">
+          Don&apos;t have an account?{" "}
+          <Link
+            to="/register"
+            className="font-medium text-blue-600 hover:underline"
+          >
+            Register
+          </Link>
         </p>
       </div>
     </div>
