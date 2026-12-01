@@ -19,6 +19,10 @@ export const registerRules = [
     .withMessage("Password is required")
     .isLength({ min: 6 })
     .withMessage("Password must be at least 6 characters"),
+  body("role")
+    .optional()
+    .isIn(["admin", "user"])
+    .withMessage("Role must be admin or user"),
 ];
 
 export const loginRules = [
