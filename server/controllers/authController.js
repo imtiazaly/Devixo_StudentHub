@@ -48,3 +48,12 @@ export const login = asyncHandler(async (req, res) => {
     },
   });
 });
+
+export const getMe = asyncHandler(async (req, res) => {
+  res.json({
+    success: true,
+    data: {
+      user: sanitizeUser(req.user),
+    },
+  });
+});
