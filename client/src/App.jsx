@@ -1,43 +1,42 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { AuthProvider, useAuth } from "./context/AuthContext";
+import { AuthProvider } from "./context/AuthContext";
+import { ToastProvider } from "./context/ToastContext";
 import { GuestRoute, ProtectedRoute } from "./components/ProtectedRoute";
+import Layout from "./components/Layout";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
-
-function TempHome() {
-  const { user, logout } = useAuth();
-  return (
-    <div style={{ padding: "2rem" }}>
-      <h1>
-        Welcome, {user?.name} ({user?.role})
-      </h1>
-      <button
-        className="btn btn-secondary"
-        onClick={logout}
-        style={{ marginTop: "1rem" }}
-      >
-        Logout
-      </button>
-    </div>
-  );
-}
+import Dashboard from "./pages/Dashboard";
+import Students from "./pages/Students";
+import StudentForm from "./pages/StudentForm";
+import StudentDetails from "./pages/StudentDetails";
 
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Routes>
-          <Route element={<GuestRoute />}>
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-          </Route>
+        <ToastProvider>
+          <Routes>
+            <Route element={<GuestRoute />}>
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+            </Route>
 
-          <Route element={<ProtectedRoute />}>
-            <Route path="/" element={<TempHome />} />
-          </Route>
+            <Route element={<ProtectedRoute />}>
+              <Route element={<Layout />}>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/students" element={<Students />} />
+                <Route path="/students/:id" element={<StudentDetails />} />
 
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+                <Route element={<ProtectedRoute adminOnly />}>
+                  <Route path="/students/new" element={<StudentForm />} />
+                  <Route path="/students/:id/edit" element={<StudentForm />} />
+                </Route>
+              </Route>
+            </Route>
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   );
