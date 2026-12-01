@@ -9,6 +9,7 @@ import Dashboard from "./pages/Dashboard";
 import Students from "./pages/Students";
 import StudentForm from "./pages/StudentForm";
 import StudentDetails from "./pages/StudentDetails";
+import Users from "./pages/Users";
 
 export default function App() {
   return (
@@ -30,6 +31,7 @@ export default function App() {
                 <Route element={<ProtectedRoute adminOnly />}>
                   <Route path="/students/new" element={<StudentForm />} />
                   <Route path="/students/:id/edit" element={<StudentForm />} />
+                  <Route path="/users" element={<Users />} />
                 </Route>
               </Route>
             </Route>

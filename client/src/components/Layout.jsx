@@ -54,13 +54,22 @@ export default function Layout() {
             Students
           </NavLink>
           {isAdmin && (
-            <NavLink
-              to="/students/new"
-              className={navLinkClass}
-              onClick={closeSidebar}
-            >
-              Add Student
-            </NavLink>
+            <>
+              <NavLink
+                to="/students/new"
+                className={navLinkClass}
+                onClick={closeSidebar}
+              >
+                Add Student
+              </NavLink>
+              <NavLink
+                to="/users"
+                className={navLinkClass}
+                onClick={closeSidebar}
+              >
+                Users
+              </NavLink>
+            </>
           )}
         </nav>
       </aside>
