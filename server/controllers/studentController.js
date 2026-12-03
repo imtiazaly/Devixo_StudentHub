@@ -145,3 +145,42 @@ export const getStudentStats = asyncHandler(async (req, res) => {
     },
   });
 });
+
+export const getRegistrationTrends = asyncHandler(async (req, res) => {
+  const days = Math.min(90, Math.max(7, parseInt(req.query.days, 10) || 30));
+
+  const startDate = new Date();
+  startDate.setUTCHours(0, 0, 0, 0);
+  startDate.setUTCDate(startDate.getUTCDate() - (days - 1));
+
+  const raw = await Student.aggregate([
+    { $match: { createdAt: { $gte: startDate } } },
+    {
+      $group: {
+        _id: {
+          $dateToString: { format: "%Y-%m-%d", date: "$createdAt" },
+        },
+        count: { $sum: 1 },
+      },
+    },
+    { $sort: { _id: 1 } },
+  ]);
+
+  const countByDate = new Map(raw.map((item) => [item._id, item.count]));
+  const trends = [];
+
+  for (let i = 0; i < days; i += 1) {
+    const current = new Date(startDate);
+    current.setUTCDate(startDate.getUTCDate() + i);
+    const dateKey = current.toISOString().slice(0, 10);
+    trends.push({
+      date: dateKey,
+      count: countByDate.get(dateKey) || 0,
+    });
+  }
+
+  res.json({
+    success: true,
+    data: { days, trends },
+  });
+});

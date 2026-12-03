@@ -6,6 +6,7 @@ import {
   updateStudent,
   deleteStudent,
   getStudentStats,
+  getRegistrationTrends,
 } from "../controllers/studentController.js";
 import { protect, authorize } from "../middleware/auth.js";
 import validate from "../middleware/validate.js";
@@ -19,6 +20,7 @@ const router = Router();
 router.use(protect);
 
 router.get("/stats", getStudentStats);
+router.get("/stats/registrations", getRegistrationTrends);
 router.get("/", getStudents);
 router.get("/:id", getStudentById);
 
