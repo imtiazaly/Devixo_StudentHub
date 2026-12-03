@@ -1,21 +1,150 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { format } from "date-fns";
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Eye,
+  Pencil,
+  RotateCcw,
+  Search,
+  Trash2,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { deleteStudent, getStudents } from "../services/studentService";
-import Spinner from "../components/Spinner";
+import { cn } from "../lib/cn";
+import PageHeader from "../components/PageHeader";
 import StatusBadge from "../components/StatusBadge";
+import Avatar from "../components/ui/Avatar";
+import Button from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import EmptyState from "../components/ui/EmptyState";
+import Input from "../components/ui/Input";
+import Modal from "../components/ui/Modal";
+import Skeleton from "../components/ui/Skeleton";
+
+const STATUS_CHIPS = [
+  { value: "", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Inactive" },
+  { value: "graduated", label: "Graduated" },
+];
+
+const PAGE_SIZES = [10, 20, 50];
+
+const SORTABLE_COLUMNS = [
+  { key: "name", label: "Student" },
+  { key: "rollNumber", label: "Roll No" },
+  { key: "course", label: "Course" },
+  { key: "status", label: "Status" },
+  { key: "createdAt", label: "Registered" },
+];
+
+function escapeCsvCell(value) {
+  const str = String(value ?? "");
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function exportStudentsToCsv(rows) {
+  const headers = [
+    "Name",
+    "Email",
+    "Roll Number",
+    "Phone",
+    "Course",
+    "Status",
+    "Registered",
+  ];
+  const lines = [
+    headers.join(","),
+    ...rows.map((s) =>
+      [
+        s.name,
+        s.email,
+        s.rollNumber,
+        s.phone || "",
+        s.course,
+        s.status,
+        s.createdAt ? format(new Date(s.createdAt), "yyyy-MM-dd") : "",
+      ]
+        .map(escapeCsvCell)
+        .join(","),
+    ),
+  ];
+
+  const blob = new Blob([`\uFEFF${lines.join("\n")}`], {
+    type: "text/csv;charset=utf-8;",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `students-${format(new Date(), "yyyy-MM-dd")}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function getPageNumbers(current, total) {
+  if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
+  if (current <= 3) return [1, 2, 3, 4, "...", total];
+  if (current >= total - 2)
+    return [1, "...", total - 3, total - 2, total - 1, total];
+  return [1, "...", current - 1, current, current + 1, "...", total];
+}
+
+function TableSkeleton({ rows = 6 }) {
+  return (
+    <div className="divide-y divide-line">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div
+          key={i}
+          className="flex items-center justify-between gap-4 px-6 py-4"
+        >
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-8 rounded-full" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-3 w-44" />
+            </div>
+          </div>
+          <Skeleton className="hidden h-4 w-20 sm:block" />
+          <Skeleton className="hidden h-4 w-28 md:block" />
+          <Skeleton className="h-5 w-16 rounded-full" />
+          <Skeleton className="h-8 w-24 rounded-lg" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function Students() {
   const { isAdmin } = useAuth();
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [search, setSearch] = useState(searchParams.get("search") || "");
-  const [debouncedSearch, setDebouncedSearch] = useState(search);
-  const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const urlSearch = searchParams.get("search") || "";
+  const status = searchParams.get("status") || "";
+  const sortBy = searchParams.get("sortBy") || "createdAt";
+  const order = searchParams.get("order") === "asc" ? "asc" : "desc";
+  const page = Math.max(1, parseInt(searchParams.get("page"), 10) || 1);
+  const limit = PAGE_SIZES.includes(parseInt(searchParams.get("limit"), 10))
+    ? parseInt(searchParams.get("limit"), 10)
+    : 10;
 
+  const [searchInput, setSearchInput] = useState(urlSearch);
   const [students, setStudents] = useState([]);
   const [pagination, setPagination] = useState({
     total: 0,
@@ -24,46 +153,86 @@ export default function Students() {
     totalPages: 1,
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  const updateParams = useCallback(
+    (updates, resetPage = false) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          Object.entries(updates).forEach(([key, val]) => {
+            if (val === "" || val === null || val === undefined) {
+              next.delete(key);
+            } else {
+              next.set(key, String(val));
+            }
+          });
+          if (resetPage) next.delete("page");
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
   useEffect(() => {
+    setSearchInput(urlSearch);
+  }, [urlSearch]);
+
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === urlSearch) return;
+
     const timer = setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setPage(1);
-      if (search.trim()) {
-        setSearchParams({ search: search.trim() }, { replace: true });
-      } else {
-        setSearchParams({}, { replace: true });
-      }
+      updateParams({ search: trimmed }, true);
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [search, setSearchParams]);
+  }, [searchInput, urlSearch, updateParams]);
 
   const fetchStudents = useCallback(async () => {
     setLoading(true);
+    setError("");
     try {
-      const params = { page, limit: 10 };
-      if (debouncedSearch) params.search = debouncedSearch;
+      const params = { page, limit, sortBy, order };
+      if (urlSearch) params.search = urlSearch;
       if (status) params.status = status;
 
       const res = await getStudents(params);
       setStudents(res.data.data.students);
       setPagination(res.data.data.pagination);
     } catch (err) {
-      showToast(
-        err.response?.data?.message || "Failed to load students",
-        "error",
-      );
+      const msg = err.response?.data?.message || "Failed to load students";
+      setError(msg);
+      showToast(msg, "error");
     } finally {
       setLoading(false);
     }
-  }, [page, debouncedSearch, status, showToast]);
+  }, [page, limit, sortBy, order, urlSearch, status, showToast]);
 
   useEffect(() => {
     fetchStudents();
   }, [fetchStudents]);
+
+  const handleSort = (columnKey) => {
+    const nextOrder =
+      sortBy === columnKey
+        ? order === "asc"
+          ? "desc"
+          : "asc"
+        : columnKey === "createdAt"
+          ? "desc"
+          : "asc";
+    updateParams({ sortBy: columnKey, order: nextOrder }, true);
+  };
+
+  const handleClearFilters = () => {
+    setSearchInput("");
+    setSearchParams({}, { replace: true });
+  };
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -73,7 +242,7 @@ export default function Students() {
       showToast("Student deleted successfully");
       setDeleteTarget(null);
       if (students.length === 1 && page > 1) {
-        setPage((prev) => prev - 1);
+        updateParams({ page: page - 1 });
       } else {
         fetchStudents();
       }
@@ -87,112 +256,267 @@ export default function Students() {
     }
   };
 
+  const hasActiveFilters = Boolean(urlSearch || status);
+  const pageNumbers = useMemo(
+    () => getPageNumbers(pagination.page, pagination.totalPages),
+    [pagination.page, pagination.totalPages],
+  );
+
+  const startItem =
+    pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1;
+  const endItem = Math.min(
+    pagination.page * pagination.limit,
+    pagination.total,
+  );
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Students</h1>
-          <p className="text-sm text-slate-500">
-            Manage and search all student records
-          </p>
-        </div>
+      <PageHeader
+        title="Students"
+        description="Search, filter, sort, and manage all student records."
+        breadcrumbs={[{ label: "Dashboard", to: "/" }, { label: "Students" }]}
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              leftIcon={<Download className="size-4" />}
+              disabled={students.length === 0 || loading}
+              onClick={() => {
+                exportStudentsToCsv(students);
+                showToast(`Exported ${students.length} students to CSV`);
+              }}
+            >
+              Export CSV
+            </Button>
+            {isAdmin && (
+              <Link to="/students/new">
+                <Button leftIcon={<UserPlus className="size-4" />}>
+                  Add Student
+                </Button>
+              </Link>
+            )}
+          </>
+        }
+      />
 
-        {isAdmin && (
-          <Link
-            to="/students/new"
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
-          >
-            + Add Student
-          </Link>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <Input
+          className="w-full lg:max-w-md"
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Search by name, email, roll number, or course..."
-          className="flex-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          aria-label="Search students"
+          leftIcon={<Search className="size-4" aria-hidden="true" />}
+          rightElement={
+            searchInput && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput("");
+                  updateParams({ search: "" }, true);
+                }}
+                aria-label="Clear search"
+                className="rounded-md p-1 text-fg-muted hover:bg-surface-muted hover:text-fg"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            )
+          }
         />
 
-        <select
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
-          className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-44"
+        <div
+          role="group"
+          aria-label="Filter by status"
+          className="flex flex-wrap items-center gap-1.5"
         >
-          <option value="">All Statuses</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-          <option value="graduated">Graduated</option>
-        </select>
+          {STATUS_CHIPS.map((chip) => {
+            const active = status === chip.value;
+            return (
+              <button
+                key={chip.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => updateParams({ status: chip.value }, true)}
+                className={cn(
+                  "rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors",
+                  active
+                    ? "bg-brand-600 text-white shadow-xs"
+                    : "border border-line bg-surface text-fg-muted hover:bg-surface-muted hover:text-fg",
+                )}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+      <Card className="overflow-hidden">
         {loading ? (
-          <div className="flex h-52 items-center justify-center">
-            <Spinner size="lg" />
+          <TableSkeleton />
+        ) : error ? (
+          <div className="p-6">
+            <EmptyState
+              icon={<AlertCircle className="size-6 text-red-500" />}
+              title="Unable to load students"
+              description={error}
+              action={
+                <Button
+                  variant="secondary"
+                  leftIcon={<RotateCcw className="size-4" />}
+                  onClick={fetchStudents}
+                >
+                  Try Again
+                </Button>
+              }
+            />
           </div>
         ) : students.length === 0 ? (
-          <p className="p-8 text-center text-sm text-slate-500">
-            No students found matching your criteria.
-          </p>
+          <div className="p-6">
+            <EmptyState
+              icon={<Users className="size-6" />}
+              title={
+                hasActiveFilters
+                  ? "No matching students found"
+                  : "No students yet"
+              }
+              description={
+                hasActiveFilters
+                  ? "Try adjusting your search query or status filter."
+                  : "Get started by adding your first student record."
+              }
+              action={
+                hasActiveFilters ? (
+                  <Button variant="secondary" onClick={handleClearFilters}>
+                    Clear Filters
+                  </Button>
+                ) : isAdmin ? (
+                  <Link to="/students/new">
+                    <Button leftIcon={<UserPlus className="size-4" />}>
+                      Add Student
+                    </Button>
+                  </Link>
+                ) : null
+              }
+            />
+          </div>
         ) : (
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                <thead className="border-b border-line bg-surface-muted/60 text-xs uppercase text-fg-muted">
                   <tr>
-                    <th className="px-5 py-3">Name</th>
-                    <th className="px-5 py-3">Roll No</th>
-                    <th className="px-5 py-3">Email</th>
-                    <th className="px-5 py-3">Course</th>
-                    <th className="px-5 py-3">Status</th>
-                    <th className="px-5 py-3 text-right">Actions</th>
+                    {SORTABLE_COLUMNS.map((col) => {
+                      const isSorted = sortBy === col.key;
+                      const SortIcon = isSorted
+                        ? order === "asc"
+                          ? ArrowUp
+                          : ArrowDown
+                        : ArrowUpDown;
+
+                      return (
+                        <th
+                          key={col.key}
+                          aria-sort={
+                            isSorted
+                              ? order === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none"
+                          }
+                          className="px-6 py-3 font-medium"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleSort(col.key)}
+                            className={cn(
+                              "inline-flex items-center gap-1.5 transition-colors hover:text-fg",
+                              isSorted && "text-fg",
+                            )}
+                          >
+                            {col.label}
+                            <SortIcon
+                              className={cn(
+                                "size-3.5",
+                                isSorted
+                                  ? "text-brand-600 dark:text-brand-400"
+                                  : "text-fg-subtle",
+                              )}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </th>
+                      );
+                    })}
+                    <th className="px-6 py-3 text-right font-medium">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200">
+                <tbody className="divide-y divide-line">
                   {students.map((student) => (
-                    <tr key={student._id} className="hover:bg-slate-50">
-                      <td className="px-5 py-3 font-medium text-slate-900">
-                        {student.name}
+                    <tr
+                      key={student._id}
+                      className="transition-colors hover:bg-surface-muted/50"
+                    >
+                      <td className="px-6 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <Avatar name={student.name} size="sm" />
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-fg">
+                              {student.name}
+                            </p>
+                            <p className="truncate text-xs text-fg-muted">
+                              {student.email}
+                            </p>
+                          </div>
+                        </div>
                       </td>
-                      <td className="px-5 py-3 text-slate-600">
+                      <td className="px-6 py-3.5 text-fg-muted">
                         {student.rollNumber}
                       </td>
-                      <td className="px-5 py-3 text-slate-600">
-                        {student.email}
-                      </td>
-                      <td className="px-5 py-3 text-slate-600">
+                      <td className="px-6 py-3.5 text-fg-muted">
                         {student.course}
                       </td>
-                      <td className="px-5 py-3">
+                      <td className="px-6 py-3.5">
                         <StatusBadge status={student.status} />
                       </td>
-                      <td className="px-5 py-3 text-right">
-                        <div className="inline-flex items-center gap-2">
+                      <td className="px-6 py-3.5 text-fg-muted">
+                        {format(new Date(student.createdAt), "MMM d, yyyy")}
+                      </td>
+                      <td className="px-6 py-3.5 text-right">
+                        <div className="inline-flex items-center gap-1.5">
                           <Link
                             to={`/students/${student._id}`}
-                            className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                            aria-label={`View ${student.name}`}
+                            className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-medium text-fg transition-colors hover:bg-surface-muted"
                           >
+                            <Eye className="size-3.5" aria-hidden="true" />
                             View
                           </Link>
                           {isAdmin && (
                             <>
                               <Link
                                 to={`/students/${student._id}/edit`}
-                                className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                                aria-label={`Edit ${student.name}`}
+                                className="inline-flex items-center gap-1 rounded-md border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700 transition-colors hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/15 dark:text-brand-300 dark:hover:bg-brand-500/25"
                               >
+                                <Pencil
+                                  className="size-3.5"
+                                  aria-hidden="true"
+                                />
                                 Edit
                               </Link>
                               <button
                                 type="button"
                                 onClick={() => setDeleteTarget(student)}
-                                className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+                                aria-label={`Delete ${student.name}`}
+                                className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 transition-colors hover:bg-red-100 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-500/25"
                               >
+                                <Trash2
+                                  className="size-3.5"
+                                  aria-hidden="true"
+                                />
                                 Delete
                               </button>
                             </>
@@ -205,68 +529,123 @@ export default function Students() {
               </table>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-3.5 text-sm text-slate-500">
-              <span>
-                Page {pagination.page} of {pagination.totalPages} (
-                {pagination.total} total)
-              </span>
-              <div className="flex gap-2">
-                <button
-                  type="button"
+            <div className="flex flex-col gap-3 border-t border-line px-6 py-3.5 text-xs text-fg-muted sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <span>
+                  Showing <strong className="text-fg">{startItem}</strong>–
+                  <strong className="text-fg">{endItem}</strong> of{" "}
+                  <strong className="text-fg">{pagination.total}</strong>
+                </span>
+
+                <label className="inline-flex items-center gap-1.5">
+                  <span>Rows:</span>
+                  <select
+                    value={limit}
+                    onChange={(e) =>
+                      updateParams({ limit: e.target.value }, true)
+                    }
+                    aria-label="Rows per page"
+                    className="rounded-md border border-line bg-surface px-2 py-1 text-xs text-fg focus:border-brand-500 focus:outline-none"
+                  >
+                    {PAGE_SIZES.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="secondary"
+                  size="sm"
                   disabled={page <= 1}
-                  onClick={() => setPage((p) => p - 1)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={() => updateParams({ page: page - 1 })}
+                  aria-label="Previous page"
                 >
-                  Previous
-                </button>
-                <button
-                  type="button"
+                  <ChevronLeft className="size-3.5" aria-hidden="true" />
+                </Button>
+
+                {pageNumbers.map((num, idx) =>
+                  num === "..." ? (
+                    <span key={`ellipsis-${idx}`} className="px-2">
+                      ...
+                    </span>
+                  ) : (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => updateParams({ page: num })}
+                      aria-current={
+                        num === pagination.page ? "page" : undefined
+                      }
+                      className={cn(
+                        "h-8 min-w-8 rounded-lg px-2 text-xs font-medium transition-colors",
+                        num === pagination.page
+                          ? "bg-brand-600 text-white"
+                          : "text-fg-muted hover:bg-surface-muted hover:text-fg",
+                      )}
+                    >
+                      {num}
+                    </button>
+                  ),
+                )}
+
+                <Button
+                  variant="secondary"
+                  size="sm"
                   disabled={page >= pagination.totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={() => updateParams({ page: page + 1 })}
+                  aria-label="Next page"
                 >
-                  Next
-                </button>
+                  <ChevronRight className="size-3.5" aria-hidden="true" />
+                </Button>
               </div>
             </div>
           </>
         )}
-      </div>
+      </Card>
 
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-            <h3 className="text-lg font-semibold text-slate-900">
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        title="Delete Student"
+        description="This action permanently removes the student record and cannot be undone."
+        size="sm"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={deleting}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              loading={deleting}
+              onClick={handleConfirmDelete}
+            >
               Delete Student
-            </h3>
-            <p className="mt-2 text-sm text-slate-600">
-              Are you sure you want to delete{" "}
-              <span className="font-semibold text-slate-900">
+            </Button>
+          </>
+        }
+      >
+        {deleteTarget && (
+          <div className="flex items-center gap-3 rounded-lg border border-line bg-surface-muted/60 p-3">
+            <Avatar name={deleteTarget.name} size="md" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-fg">
                 {deleteTarget.name}
-              </span>{" "}
-              ({deleteTarget.rollNumber})? This action cannot be undone.
-            </p>
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => setDeleteTarget(null)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={handleConfirmDelete}
-                className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
-              >
-                {deleting ? <Spinner size="sm" /> : "Delete"}
-              </button>
+              </p>
+              <p className="truncate text-xs text-fg-muted">
+                {deleteTarget.rollNumber} • {deleteTarget.course}
+              </p>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 }
