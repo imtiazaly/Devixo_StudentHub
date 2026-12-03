@@ -11,6 +11,15 @@ const ALLOWED_FIELDS = [
   "status",
 ];
 
+const ALLOWED_SORT_FIELDS = [
+  "name",
+  "rollNumber",
+  "email",
+  "course",
+  "status",
+  "createdAt",
+];
+
 const pickStudentFields = (body) => {
   const data = {};
   for (const field of ALLOWED_FIELDS) {
@@ -60,8 +69,16 @@ export const getStudents = asyncHandler(async (req, res) => {
     filter.status = req.query.status;
   }
 
+  const sortBy = ALLOWED_SORT_FIELDS.includes(req.query.sortBy)
+    ? req.query.sortBy
+    : "createdAt";
+  const order = req.query.order === "asc" ? 1 : -1;
+
   const [students, total] = await Promise.all([
-    Student.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+    Student.find(filter)
+      .sort({ [sortBy]: order })
+      .skip(skip)
+      .limit(limit),
     Student.countDocuments(filter),
   ]);
 
