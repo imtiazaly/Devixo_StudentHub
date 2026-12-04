@@ -37,11 +37,11 @@ function DetailsSkeleton() {
         <Skeleton className="h-8 w-56" />
       </div>
       <Card className="overflow-hidden">
-        <Skeleton className="h-24 w-full rounded-none" />
-        <CardContent className="pt-0">
-          <div className="-mt-10 flex items-end gap-4">
-            <Skeleton className="size-16 rounded-full ring-4 ring-surface" />
-            <div className="space-y-2 pb-1">
+        <Skeleton className="h-1.5 w-full rounded-none" />
+        <CardContent className="p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <Skeleton className="size-16 shrink-0 rounded-full" />
+            <div className="space-y-2">
               <Skeleton className="h-6 w-44" />
               <Skeleton className="h-4 w-32" />
             </div>
@@ -194,26 +194,22 @@ export default function StudentDetails() {
 
       <Card className="overflow-hidden">
         <div
-          className="h-24 bg-linear-to-r from-brand-700 via-brand-600 to-indigo-600"
+          className="h-1.5 bg-linear-to-r from-brand-600 via-brand-500 to-indigo-600"
           aria-hidden="true"
         />
-        <CardContent className="pt-0">
-          <div className="-mt-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex items-end gap-4">
-              <Avatar
-                name={student.name}
-                size="xl"
-                className="ring-4 ring-surface"
-              />
-              <div className="pb-1">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="text-xl font-bold text-fg">{student.name}</h2>
-                  <StatusBadge status={student.status} />
-                </div>
-                <p className="mt-0.5 text-sm text-fg-muted">
-                  {student.rollNumber} • {student.course}
-                </p>
+        <CardContent className="p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <Avatar name={student.name} size="xl" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="truncate text-xl font-bold text-fg">
+                  {student.name}
+                </h2>
+                <StatusBadge status={student.status} />
               </div>
+              <p className="mt-1 text-sm text-fg-muted">
+                {student.rollNumber} • {student.course}
+              </p>
             </div>
           </div>
         </CardContent>
