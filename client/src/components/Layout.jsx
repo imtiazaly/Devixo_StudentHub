@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import {
   ChevronDown,
   GraduationCap,
@@ -10,6 +10,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Settings as SettingsIcon,
   ShieldCheck,
   Sun,
   UserPlus,
@@ -34,6 +35,7 @@ const NAV_ITEMS = [
     adminOnly: true,
   },
   { to: "/users", label: "Users", icon: ShieldCheck, adminOnly: true },
+  { to: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 
 const THEME_OPTIONS = [
@@ -161,7 +163,19 @@ function UserMenu({ user, isAdmin, onLogout }) {
             )}
           </div>
 
-          <div className="pt-1.5">
+          <div className="space-y-1 pt-1.5">
+            <Link
+              to="/settings"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-fg transition-colors hover:bg-surface-muted"
+            >
+              <SettingsIcon
+                className="size-4 text-fg-muted"
+                aria-hidden="true"
+              />
+              Profile &amp; Settings
+            </Link>
             <button
               type="button"
               role="menuitem"
@@ -215,14 +229,14 @@ export default function Layout() {
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex flex-col border-r border-line bg-surface transition-all duration-200 md:static md:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex flex-col border-r border-line bg-surface transition-all duration-200 md:sticky md:top-0 md:h-screen md:shrink-0 md:translate-x-0",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
           collapsed ? "w-64 md:w-18" : "w-64",
         )}
       >
         <div
           className={cn(
-            "flex h-16 items-center border-b border-line px-4",
+            "flex h-16 shrink-0 items-center border-b border-line px-4",
             collapsed ? "justify-between md:justify-center" : "justify-between",
           )}
         >
@@ -250,7 +264,10 @@ export default function Layout() {
           </button>
         </div>
 
-        <nav aria-label="Main navigation" className="flex-1 space-y-1 p-3">
+        <nav
+          aria-label="Main navigation"
+          className="flex-1 space-y-1 overflow-y-auto p-3"
+        >
           {visibleNavItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -279,7 +296,7 @@ export default function Layout() {
           })}
         </nav>
 
-        <div className="hidden border-t border-line p-3 md:block">
+        <div className="hidden shrink-0 border-t border-line p-3 md:block">
           <button
             type="button"
             onClick={toggleCollapsed}
