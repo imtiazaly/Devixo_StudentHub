@@ -145,6 +145,8 @@ export default function Students() {
     : 10;
 
   const [searchInput, setSearchInput] = useState(urlSearch);
+  const [prevUrlSearch, setPrevUrlSearch] = useState(urlSearch);
+  const [reloadTick, setReloadTick] = useState(0);
   const [students, setStudents] = useState([]);
   const [pagination, setPagination] = useState({
     total: 0,
@@ -157,8 +159,15 @@ export default function Students() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  if (urlSearch !== prevUrlSearch) {
+    setPrevUrlSearch(urlSearch);
+    setSearchInput(urlSearch);
+  }
+
   const updateParams = useCallback(
     (updates, resetPage = false) => {
+      setLoading(true);
+      setError("");
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -179,10 +188,6 @@ export default function Students() {
   );
 
   useEffect(() => {
-    setSearchInput(urlSearch);
-  }, [urlSearch]);
-
-  useEffect(() => {
     const trimmed = searchInput.trim();
     if (trimmed === urlSearch) return;
 
@@ -193,29 +198,39 @@ export default function Students() {
     return () => clearTimeout(timer);
   }, [searchInput, urlSearch, updateParams]);
 
-  const fetchStudents = useCallback(async () => {
+  const fetchStudents = useCallback(() => {
     setLoading(true);
     setError("");
-    try {
-      const params = { page, limit, sortBy, order };
-      if (urlSearch) params.search = urlSearch;
-      if (status) params.status = status;
-
-      const res = await getStudents(params);
-      setStudents(res.data.data.students);
-      setPagination(res.data.data.pagination);
-    } catch (err) {
-      const msg = err.response?.data?.message || "Failed to load students";
-      setError(msg);
-      showToast(msg, "error");
-    } finally {
-      setLoading(false);
-    }
-  }, [page, limit, sortBy, order, urlSearch, status, showToast]);
+    setReloadTick((n) => n + 1);
+  }, []);
 
   useEffect(() => {
-    fetchStudents();
-  }, [fetchStudents]);
+    let isMounted = true;
+    const params = { page, limit, sortBy, order };
+    if (urlSearch) params.search = urlSearch;
+    if (status) params.status = status;
+
+    getStudents(params)
+      .then((res) => {
+        if (!isMounted) return;
+        setStudents(res.data.data.students);
+        setPagination(res.data.data.pagination);
+        setError("");
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        const msg = err.response?.data?.message || "Failed to load students";
+        setError(msg);
+        showToast(msg, "error");
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [page, limit, sortBy, order, urlSearch, status, reloadTick, showToast]);
 
   const handleSort = (columnKey) => {
     const nextOrder =
@@ -231,6 +246,8 @@ export default function Students() {
 
   const handleClearFilters = () => {
     setSearchInput("");
+    setLoading(true);
+    setError("");
     setSearchParams({}, { replace: true });
   };
 

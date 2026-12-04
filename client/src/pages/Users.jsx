@@ -62,27 +62,39 @@ export default function Users() {
   const [roleFilter, setRoleFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadTick, setReloadTick] = useState(0);
   const [roleTarget, setRoleTarget] = useState(null);
   const [updating, setUpdating] = useState(false);
 
-  const fetchUsers = useCallback(async () => {
+  const fetchUsers = useCallback(() => {
     setLoading(true);
     setError("");
-    try {
-      const res = await getUsers();
-      setUsers(res.data.data.users);
-    } catch (err) {
-      const msg = err.response?.data?.message || "Failed to load users";
-      setError(msg);
-      showToast(msg, "error");
-    } finally {
-      setLoading(false);
-    }
-  }, [showToast]);
+    setReloadTick((n) => n + 1);
+  }, []);
 
   useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
+    let isMounted = true;
+
+    getUsers()
+      .then((res) => {
+        if (!isMounted) return;
+        setUsers(res.data.data.users);
+        setError("");
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        const msg = err.response?.data?.message || "Failed to load users";
+        setError(msg);
+        showToast(msg, "error");
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [reloadTick, showToast]);
 
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
