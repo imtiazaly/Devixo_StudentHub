@@ -1,6 +1,10 @@
 # StudentHub — Full-Stack Student Management System
 
+> **Internship Project:** Built as **Task 3** for the **Web Development Internship at Devexo Solution**.
+
 A modern, role-based student management platform built with **React 19**, **Tailwind CSS v4**, **Express 5**, and **MongoDB**. Designed with an enterprise dashboard UI, light/dark/system theming, interactive analytics, URL-synced filtering & sorting, and secure JWT authentication.
+
+**Repository:** [github.com/imtiazaly/Devixo_StudentHub](https://github.com/imtiazaly/Devixo_StudentHub)
 
 ![StudentHub Dashboard Preview](./client/public/dashboard1.PNG)
 
@@ -63,7 +67,7 @@ Devixo_StudentHub/
 
 ### 1. Clone the repository
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/imtiazaly/Devixo_StudentHub.git
 cd Devixo_StudentHub
 ```
 
