@@ -13,6 +13,7 @@ import StudentForm from "./pages/StudentForm";
 import StudentDetails from "./pages/StudentDetails";
 import Users from "./pages/Users";
 import NotFound from "./pages/NotFound";
+import Settings from "./pages/Settings";
 
 export default function App() {
   return (
@@ -32,6 +33,7 @@ export default function App() {
                     <Route path="/" element={<Dashboard />} />
                     <Route path="/students" element={<Students />} />
                     <Route path="/students/:id" element={<StudentDetails />} />
+                    <Route path="/settings" element={<Settings />} />
 
                     <Route element={<ProtectedRoute adminOnly />}>
                       <Route path="/students/new" element={<StudentForm />} />
